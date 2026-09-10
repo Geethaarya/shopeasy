@@ -1,35 +1,25 @@
-"""
-URL configuration for shopease project.
-
-The `urlpatterns` list routes URLs to views. For more information please see:
-    https://docs.djangoproject.com/en/5.2/topics/http/urls/
-Examples:
-Function views
-    1. Add an import:  from my_app import views
-    2. Add a URL to urlpatterns:  path('', views.home, name='home')
-Class-based views
-    1. Add an import:  from other_app.views import Home
-    2. Add a URL to urlpatterns:  path('', Home.as_view(), name='home')
-Including another URLconf
-    1. Import the include() function: from django.urls import include, path
-    2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
-"""
 from django.urls import path
 from . import views
 
 urlpatterns = [
     path('', views.home, name='home'),
+    path('login/', views.login, name='login'),
+    path('logout/', views.logout, name='logout'),
+    path('cart/', views.cart, name='cart'),
+    path('cart/add/<int:product_id>/', views.cart_add, name='cart_add'),
+    path('cart/update/<int:product_id>/', views.cart_update, name='cart_update'),
+    path('cart/clear/', views.cart_clear, name='cart_clear'),
+    path('upload/', views.upload, name='upload'),
+    path('category-management/', views.category_management, name='category_management'),
+    path('category-toggle/', views.category_toggle, name='category_toggle'),
     path('category-men/', views.category_men, name='category_men'),
     path('category-women/', views.category_women, name='category_women'),
     path('category-kids/', views.category_kids, name='category_kids'),
     path('under-maintenance/', views.under_maintenance, name='under_maintenance'),
-    path('category-management/', views.category_management, name='category_management'),
-    path('category-toggle/', views.category_toggle, name='category_toggle'),
-    path('login/',views.login,name='login'),
     path('mens_tshirts/', views.mens_tshirts, name='mens_tshirts'),
     path('mens_shirts/', views.mens_shirts, name='mens_shirts'),
     path('mens_jeans/', views.mens_jeans, name='mens_jeans'),
-    path('womens_ethnicware/', views.womens_ethnicware, name='womens_ethnicware'), 
+    path('womens_ethnicware/', views.womens_ethnicware, name='womens_ethnicware'),
     path('womens_westernware/', views.womens_westernware, name='womens_westernware'),
     path('womens_footwear/', views.womens_footwear, name='womens_footwear'),
     path('kids_tshirts/', views.kids_tshirts, name='kids_tshirts'),
@@ -37,10 +27,10 @@ urlpatterns = [
     path('kids_toys/', views.kids_toys, name='kids_toys'),
     path('kids_footwear/', views.kids_footwear, name='kids_footwear'),
     path('mens_shirt1_detailed/', views.mens_shirt1_detailed, name='mens_shirt1_detailed'),
-    path('mens_shirt2_detailed/', views.mens_shirt2_detailed, name='mens_shirt2_detailed'), 
+    path('mens_shirt2_detailed/', views.mens_shirt2_detailed, name='mens_shirt2_detailed'),
     path('mens_shirt3_detailed/', views.mens_shirt3_detailed, name='mens_shirt3_detailed'),
-    path('mens_shirt4_detailed/', views.mens_shirt4_detailed, name='mens_shirt4_detailed'), 
-    path('mens_shirt5_detailed/', views.mens_shirt5_detailed, name='mens_shirt5_detailed'), 
+    path('mens_shirt4_detailed/', views.mens_shirt4_detailed, name='mens_shirt4_detailed'),
+    path('mens_shirt5_detailed/', views.mens_shirt5_detailed, name='mens_shirt5_detailed'),
     path('mens_shirt6_detailed/', views.mens_shirt6_detailed, name='mens_shirt6_detailed'),
     path('mens_shirt7_detailed/', views.mens_shirt7_detailed, name='mens_shirt7_detailed'),
     path('mens_shirt8_detailed/', views.mens_shirt8_detailed, name='mens_shirt8_detailed'),
@@ -113,5 +103,5 @@ urlpatterns = [
     path('kids_footware5_detailed/', views.kids_footware5_detailed, name='kids_footware5_detailed'),
     path('kids_footware6_detailed/', views.kids_footware6_detailed, name='kids_footware6_detailed'),
     path('kids_footware7_detailed/', views.kids_footware7_detailed, name='kids_footware7_detailed'),
-    path('kids_footware8_detailed/', views.kids_footware8_detailed, name='kids_footware8_detailed'),  
+    path('kids_footware8_detailed/', views.kids_footware8_detailed, name='kids_footware8_detailed'),
 ]

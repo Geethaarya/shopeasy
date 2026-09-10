@@ -1,96 +1,125 @@
-from django.shortcuts import render, redirect, get_object_or_404
+from decimal import Decimal
+from functools import wraps
 from django.contrib import messages
+from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from .models import Product, Category
 
+DEFAULT_CATEGORIES = [
+    ('Men', 'men', 'Everyday essentials, tailored shirts, denim and more.', 'images/men.png'),
+    ('Women', 'women', 'Ethnic, western, and everything chic.', 'images/women.png'),
+    ('Kids', 'kids', 'Playful styles for every little adventure.', 'images/kids.png'),
+]
+
+def ensure_categories():
+    for name, slug, description, image in DEFAULT_CATEGORIES:
+        Category.objects.get_or_create(slug=slug, defaults={'name': name, 'description': description, 'image_url': image})
+
 def home(request):
-    products = Product.objects.all()
-    categories = Category.objects.all()
-    return render(request, 'home.html', {'products': products, 'categories': categories})
+    ensure_categories()
+    query = request.GET.get('q', '').strip()
+    products = Product.objects.all().order_by('-id')
+    if query:
+        products = products.filter(name__icontains=query)
+    return render(request, 'home.html', {'products': products[:24], 'categories': Category.objects.filter(is_active=True), 'query': query})
 
-def category_men(request):
-    category = Category.objects.filter(slug='men').first()
-    if category and category.under_maintenance:
+def category_page(request, slug, template):
+    ensure_categories()
+    category = get_object_or_404(Category, slug=slug)
+    if category.under_maintenance:
         return render(request, 'under_maintenance.html', {'category': category})
-    return render(request, 'category-men.html')
+    return render(request, template, {'category': category})
 
-def category_women(request):
-    category = Category.objects.filter(slug='women').first()
-    if category and category.under_maintenance:
-        return render(request, 'under_maintenance.html', {'category': category})
-    return render(request, 'category-women.html')
-
-def category_kids(request):
-    category = Category.objects.filter(slug='kids').first()
-    if category and category.under_maintenance:
-        return render(request, 'under_maintenance.html', {'category': category})
-    return render(request, 'category-kids.html')
-
-def under_maintenance(request):
-    return render(request, 'under_maintenance.html')
+def category_men(request): return category_page(request, 'men', 'category-men.html')
+def category_women(request): return category_page(request, 'women', 'category-women.html')
+def category_kids(request): return category_page(request, 'kids', 'category-kids.html')
+def under_maintenance(request): return render(request, 'under_maintenance.html')
 
 def login(request):
+    if request.user.is_authenticated: return redirect('home')
+    if request.method == 'POST':
+        username = request.POST.get('username', '').strip()
+        password = request.POST.get('password', '')
+        user = authenticate(request, username=username, password=password)
+        if user:
+            auth_login(request, user)
+            return redirect(request.POST.get('next') or 'home')
+        messages.error(request, 'Invalid username or password.')
     return render(request, 'login.html')
 
+def logout(request):
+    auth_logout(request)
+    return redirect('home')
+
 def category_management(request):
-    categories = Category.objects.all()
-    return render(request, 'category_management.html', {'categories': categories})
+    ensure_categories()
+    return render(request, 'category_management.html', {'categories': Category.objects.all()})
 
 def category_toggle(request):
     if request.method == 'POST':
-        category_id = request.POST.get('category_id')
+        category = get_object_or_404(Category, id=request.POST.get('category_id'))
         toggle_type = request.POST.get('toggle_type')
-        category = get_object_or_404(Category, id=category_id)
-        
-        if toggle_type == 'active':
-            is_active = request.POST.get('is_active') == 'on'
-            category.is_active = is_active
-            # If disabling active, ensure under_maintenance is consistent
-            if not is_active:
-                # Keep under_maintenance as is - user controls it independently
-                pass
-            category.save()
-        elif toggle_type == 'maintenance':
-            under_maintenance = request.POST.get('under_maintenance') == 'on'
-            category.under_maintenance = under_maintenance
-            # If enabling maintenance, set active to OFF
-            if under_maintenance:
-                category.is_active = False
-            category.save()
-        
-        messages.success(request, f'Category "{category.name}" updated successfully.')
-    
-    return redirect('/category-management/')
+        if toggle_type == 'active': category.is_active = request.POST.get('is_active') == 'on'
+        elif toggle_type == 'maintenance': category.under_maintenance = request.POST.get('under_maintenance') == 'on'
+        category.save(update_fields=['is_active', 'under_maintenance'])
+        messages.success(request, f'Category "{category.name}" updated.')
+    return redirect('category_management')
 
+def cart_items(request):
+    ids = request.session.get('cart', {})
+    products = Product.objects.filter(id__in=[int(i) for i in ids])
+    return [(p, int(ids.get(str(p.id), 0))) for p in products]
 
-def mens_tshirts(request):
-    return render(request, 'mens-tshirts.html') 
+def cart(request):
+    items = cart_items(request)
+    total = sum(p.price * qty for p, qty in items)
+    return render(request, 'cart.html', {'items': items, 'total': total})
 
-def mens_shirts(request):
-    return render(request, 'mens-shirts.html')
+def cart_add(request, product_id):
+    product = get_object_or_404(Product, id=product_id)
+    cart_data = request.session.get('cart', {})
+    key = str(product.id)
+    cart_data[key] = min(int(cart_data.get(key, 0)) + max(int(request.POST.get('quantity', 1)), 1), 99)
+    request.session['cart'] = cart_data
+    messages.success(request, f'{product.name} added to your cart.')
+    return redirect(request.POST.get('next') or 'cart')
 
-def mens_jeans(request):
-    return render(request, 'mens-jeans.html')
+def cart_update(request, product_id):
+    cart_data = request.session.get('cart', {})
+    quantity = max(int(request.POST.get('quantity', 0)), 0)
+    if quantity: cart_data[str(product_id)] = min(quantity, 99)
+    else: cart_data.pop(str(product_id), None)
+    request.session['cart'] = cart_data
+    return redirect('cart')
 
-def womens_ethnicware(request):
-    return render(request, 'women-ethnicware.html')
+def cart_clear(request):
+    request.session['cart'] = {}
+    return redirect('cart')
 
-def womens_westernware(request):
-    return render(request, 'women-westernware.html')
+def upload(request):
+    if request.method == 'POST':
+        name = request.POST.get('name', '').strip()
+        price = request.POST.get('price', '').strip()
+        if not name or not price:
+            messages.error(request, 'Product name and price are required.')
+        else:
+            Product.objects.create(name=name, description=request.POST.get('description', ''), price=Decimal(price), image_url=request.POST.get('image_url', ''))
+            messages.success(request, f'{name} was added to the catalog.')
+            return redirect('upload')
+    return render(request, 'upload.html')
 
-def womens_footwear(request):
-    return render(request,'women-footware.html')
-
-def kids_tshirts(request):
-    return render(request, 'kids-tshirts.html')
-
-def kids_dresses(request):
-    return render(request, 'kids-dress.html')
-
-def kids_toys(request):
-    return render(request, 'kids-toys.html')
-
-def kids_footwear(request):
-    return render(request, 'kids-footware.html')
+def mens_tshirts(request): return render(request, 'mens-tshirts.html')
+def mens_shirts(request): return render(request, 'mens-shirts.html')
+def mens_jeans(request): return render(request, 'mens-jeans.html')
+def womens_ethnicware(request): return render(request, 'women-ethnicware.html')
+def womens_westernware(request): return render(request, 'women-westernware.html')
+def womens_footwear(request): return render(request, 'women-footware.html')
+def kids_tshirts(request): return render(request, 'kids-tshirts.html')
+def kids_dresses(request): return render(request, 'kids-dress.html')
+def kids_toys(request): return render(request, 'kids-toys.html')
+def kids_footwear(request): return render(request, 'kids-footware.html')
 
 def mens_shirt1_detailed(request):
     return render(request, 'mens-shirt1-detailed.html')
