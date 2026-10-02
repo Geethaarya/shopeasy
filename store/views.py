@@ -2,6 +2,7 @@ from decimal import Decimal
 from functools import wraps
 from django.contrib import messages
 from django.contrib.auth import authenticate, login as auth_login, logout as auth_logout
+from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -48,6 +49,15 @@ def login(request):
             return redirect(request.POST.get('next') or 'home')
         messages.error(request, 'Invalid username or password.')
     return render(request, 'login.html')
+
+def register(request):
+    if request.user.is_authenticated: return redirect('home')
+    form = UserCreationForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        user = form.save()
+        auth_login(request, user)
+        return redirect('home')
+    return render(request, 'register.html', {'form': form})
 
 def logout(request):
     auth_logout(request)
@@ -112,7 +122,7 @@ def upload(request):
 
 def mens_tshirts(request): return render(request, 'mens-tshirts.html')
 def mens_shirts(request): return render(request, 'mens-shirts.html')
-def mens_jeans(request): return render(request, 'mens-jeans.html')
+def mens_jeans(request): return render(request, 'mens-Jeans.html')
 def womens_ethnicware(request): return render(request, 'women-ethnicware.html')
 def womens_westernware(request): return render(request, 'women-westernware.html')
 def womens_footwear(request): return render(request, 'women-footware.html')
